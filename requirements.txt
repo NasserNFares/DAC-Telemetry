@@ -1,0 +1,21 @@
+# ============================================================
+# Sistema DAQ & Telemetria Automotiva — VW Jetta GLI 2024
+# TCC — Sistemas de Informação
+# requirements.txt — Dependências do Projeto
+# ============================================================
+
+# --- Comunicação OBD-II ---
+obd==0.7.1
+
+# --- Interface Web Local ---
+streamlit==1.35.0
+
+# --- Análise de Dados ---
+pandas==2.2.2
+numpy==1.26.4
+
+# --- Visualização ---
+plotly==5.22.0
+
+# --- Utilitários de Serialização ---
+pyserial==3.5
