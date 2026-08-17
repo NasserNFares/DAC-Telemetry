@@ -119,9 +119,11 @@ class DataLogger:
                     with LOCK:
                         ESTADO_ATUAL["ultimo_delta_0_100"] = delta
 
-                datalogger_ativo = ESTADO_ATUAL.get("datalogger_ativo", False)
-                if datalogger_ativo:
+                with LOCK:
+                    datalogger_ativo = ESTADO_ATUAL.get("datalogger_ativo", False)
                     sessao_id = ESTADO_ATUAL.get("sessao_id", "Sem Sessão")
+
+                if datalogger_ativo:
                     self._batch_buffer.append({**dados, "timestamp": ts_atual, "sessao_id": sessao_id})
 
                     if len(self._batch_buffer) >= config.BATCH_SIZE:

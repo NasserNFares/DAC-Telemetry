@@ -2,7 +2,8 @@ import logging
 import threading
 from typing import Any, Dict, Optional
 
-import sys, os
+import sys
+import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import config
 from src.core.state import ESTADO_ATUAL

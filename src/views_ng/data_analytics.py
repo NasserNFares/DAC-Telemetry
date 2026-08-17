@@ -1,7 +1,4 @@
-"""
-Data Analytics NiceGUI — sessão selecionável, gráfico Plotly, tabela e export CSV.
-Reescrito para corrigir o problema de seleção de sessão que não atualizava.
-"""
+"""Data Analytics — selectable sessions, Plotly chart, data table and CSV export."""
 import pandas as pd
 import plotly.express as px
 from nicegui import ui
@@ -43,7 +40,6 @@ class DataAnalyticsView:
                 "font-size:1.05rem;font-weight:700;color:#e0e0e0;margin-bottom:8px;"
             )
 
-            # ── Session selector ──────────────────────────────────────────────
             ui.select(
                 options=sessoes,
                 value=sessoes[0],
@@ -51,7 +47,6 @@ class DataAnalyticsView:
                 on_change=lambda e: self._on_session_change(e.value),
             ).classes("w-full").style("font-size:.85rem;margin-bottom:12px;")
 
-            # ── Variable selector ─────────────────────────────────────────────
             self._vars_select = ui.select(
                 options=[],
                 multiple=True,
@@ -60,18 +55,14 @@ class DataAnalyticsView:
                 on_change=lambda e: self._redraw_chart(list(e.value)),
             ).classes("w-full").style("font-size:.85rem;margin-bottom:12px;")
 
-            # ── Chart area ────────────────────────────────────────────────────
             self._chart_col = ui.column().classes("w-full")
 
             ui.separator().style("border-color:rgba(255,255,255,.08);margin:14px 0;")
 
-            # ── Table area ────────────────────────────────────────────────────
             self._table_col = ui.column().classes("w-full")
 
-            # Load first session
             self._on_session_change(sessoes[0])
 
-        # ── 0-100 history ─────────────────────────────────────────────────────
         ui.separator().style("border-color:rgba(255,255,255,.08);margin:16px 0;")
         ui.label("0-100 km/h Test History").style(
             "font-size:1.05rem;font-weight:700;color:#e0e0e0;margin-bottom:8px;"
@@ -84,14 +75,12 @@ class DataAnalyticsView:
         """Carrega nova sessão e atualiza chart + tabela."""
         self._sessao_atual = sessao
 
-        # Loading indicator
         self._chart_col.clear()
         with self._chart_col:
             with ui.row().classes("items-center gap-2"):
                 ui.spinner(size="sm")
                 ui.label(f"Loading {sessao}...").style("font-size:.82rem;color:#9e9e9e;")
 
-        # Load data (can be slow for large sessions)
         df = buscar_logs_sessao(sessao)
         self._df = df
 
@@ -103,7 +92,6 @@ class DataAnalyticsView:
             self._table_col.clear()
             return
 
-        # Prepare X axis
         if "timestamp" in df.columns:
             df["timestamp_dt"] = pd.to_datetime(df["timestamp"])
             self._eixo_x = "timestamp_dt"
@@ -111,12 +99,10 @@ class DataAnalyticsView:
             df["_idx"] = range(len(df))
             self._eixo_x = "_idx"
 
-        # Available variables
         excluir = {"id", "sessao_id", "timestamp", "fuel_system_status",
                    "timestamp_dt", "_idx"}
         self._vars_disp = [c for c in df.columns if c not in excluir]
 
-        # Update variable selector
         default = [v for v in ["rpm", "throttle", "boost"] if v in self._vars_disp]
         if self._vars_select is not None:
             self._vars_select.options = self._vars_disp

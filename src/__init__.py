@@ -1,13 +1,10 @@
 """
-================================================================
-src/__init__.py — Pacote raiz do sistema DAQ Telemetria
-================================================================
-Expõe os símbolos essenciais para importação no app.py.
-A lógica está organizada em subpacotes:
-  src/core/        — DAQ, OBD, estado compartilhado
-  src/persistence/ — banco de dados SQLite
-  src/views/       — componentes UI Streamlit
-================================================================
+src/ — Pacote raiz do sistema DAQ Telemetria
+
+Subpacotes:
+  src/core/        — DAQ thread, OBD manager, estado compartilhado
+  src/persistence/ — banco de dados SQLite (schema, reader, writer)
+  src/views_ng/    — componentes UI NiceGUI (desktop)
 """
 from src.core.state import ESTADO_ATUAL, LOCK
 from src.core.datalogger import DataLogger

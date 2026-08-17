@@ -1,45 +1,38 @@
 """src/persistence/writer.py — Operações de escrita no banco SQLite."""
+import contextlib
 import logging
 import sqlite3
 from typing import Any, Dict, List, Optional
 
-import sys, os
+import sys
+import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-import config
+from src.persistence._db import get_conn
 
 logger = logging.getLogger("persistence.writer")
-
-
-def _get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(config.DATABASE_PATH, check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
-    return conn
 
 
 def inserir_lote(registros: List[Dict[str, Any]]) -> None:
     """Insere múltiplos registros de telemetria em uma única transação."""
     if not registros:
         return
-    conn = _get_conn()
-    conn.executemany("""
-        INSERT INTO telemetria_logs (
-            sessao_id, timestamp, rpm, velocidade, maf, hp_estimado, boost, throttle,
-            coolant_temp, oil_temp, iat, catalyst_temp, ambient_temp,
-            timing_advance, engine_load, voltagem, fuel_rail_pressure,
-            fuel_system_status, stft, ltft, o2_voltage, lambda_calculado,
-            engine_run_time, distance_traveled
-        ) VALUES (
-            :sessao_id, :timestamp, :rpm, :velocidade, :maf, :hp_estimado, :boost, :throttle,
-            :coolant_temp, :oil_temp, :iat, :catalyst_temp, :ambient_temp,
-            :timing_advance, :engine_load, :voltagem, :fuel_rail_pressure,
-            :fuel_system_status, :stft, :ltft, :o2_voltage, :lambda_calculado,
-            :engine_run_time, :distance_traveled
-        )
-    """, registros)
-    conn.commit()
-    conn.close()
+    with contextlib.closing(get_conn()) as conn:
+        conn.executemany("""
+            INSERT INTO telemetria_logs (
+                sessao_id, timestamp, rpm, velocidade, maf, hp_estimado, boost, throttle,
+                coolant_temp, oil_temp, iat, catalyst_temp, ambient_temp,
+                timing_advance, engine_load, voltagem, fuel_rail_pressure,
+                fuel_system_status, stft, ltft, o2_voltage, lambda_calculado,
+                engine_run_time, distance_traveled
+            ) VALUES (
+                :sessao_id, :timestamp, :rpm, :velocidade, :maf, :hp_estimado, :boost, :throttle,
+                :coolant_temp, :oil_temp, :iat, :catalyst_temp, :ambient_temp,
+                :timing_advance, :engine_load, :voltagem, :fuel_rail_pressure,
+                :fuel_system_status, :stft, :ltft, :o2_voltage, :lambda_calculado,
+                :engine_run_time, :distance_traveled
+            )
+        """, registros)
+        conn.commit()
     logger.debug("Lote de %d registros inserido.", len(registros))
 
 
@@ -52,14 +45,13 @@ def inserir_zero_cem(
     throttle_medio: Optional[float] = None,
 ) -> None:
     """Registra o resultado de um teste de aceleração 0-100 km/h."""
-    conn = _get_conn()
-    conn.execute("""
-        INSERT INTO zero_a_cem (
-            timestamp_inicio, timestamp_fim, delta_segundos,
-            rpm_medio, velocidade_max, throttle_medio
-        ) VALUES (?, ?, ?, ?, ?, ?)
-    """, (timestamp_inicio, timestamp_fim, delta_segundos,
-          rpm_medio, velocidade_max, throttle_medio))
-    conn.commit()
-    conn.close()
+    with contextlib.closing(get_conn()) as conn:
+        conn.execute("""
+            INSERT INTO zero_a_cem (
+                timestamp_inicio, timestamp_fim, delta_segundos,
+                rpm_medio, velocidade_max, throttle_medio
+            ) VALUES (?, ?, ?, ?, ?, ?)
+        """, (timestamp_inicio, timestamp_fim, delta_segundos,
+              rpm_medio, velocidade_max, throttle_medio))
+        conn.commit()
     logger.info("Teste 0-100 registrado: %.3f s", delta_segundos)

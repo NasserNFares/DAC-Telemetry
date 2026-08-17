@@ -1,8 +1,4 @@
-"""
-Race Dash NiceGUI — grid 3x2 de métricas brutas em tempo real.
-Substitui src/views/race_dash.py (Streamlit).
-HTML dos cards reutilizado do original.
-"""
+"""Race Dash — real-time telemetry grid with 6 advanced metrics."""
 from nicegui import ui
 from src.core.state import ESTADO_ATUAL, LOCK
 from src.core.datalogger import DataLogger
