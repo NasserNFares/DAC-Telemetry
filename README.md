@@ -1,6 +1,6 @@
 # DAQ Telemetry — Automotive Telemetry System
 
-Real-time automotive telemetry dashboard built for a 2024 Volkswagen Jetta GLI (EA888 Gen.3 2.0 TSI). Reads live data from the ECU via OBD-II, persists it locally in SQLite, and displays it on an interactive Streamlit dashboard.
+Real-time automotive telemetry dashboard built for a 2024 Volkswagen Jetta GLI (EA888 Gen.3 2.0 TSI). Reads live data from the ECU via OBD-II, persists it locally in SQLite, and displays it on an interactive dashboard.
 
 ---
 
@@ -12,9 +12,9 @@ The system is structured in three layers:
 
 - **Persistence** — Telemetry data is accumulated in a batch buffer and flushed to a local SQLite database every ~5 seconds. The 0–100 km/h timer results are written immediately on completion.
 
-- **Dashboard** — A Streamlit app with 5 screens:
+- **Dashboard** — 5 screens available in both frontends:
   - **Cockpit** — Speed gauge (SVG), RPM shift light bar, throttle position, and secondary metrics.
-  - **Race Dash** — Raw live values in a compact table format for track use.
+  - **Race Dash** — Raw live values for track use.
   - **Health Monitor** — Thermal bars (oil, coolant, IAT, catalyst), fuel trim indicators (STFT/LTFT), and a pre-track readiness checklist.
   - **Data Analytics** — Session selector, interactive Plotly charts with multi-variable overlay, raw data table, and CSV export.
   - **Diagnostics** — DTC scan (OBD-II Mode $04), fault code table with descriptions, MIL reset, and CSV export.
@@ -48,7 +48,7 @@ The system is structured in three layers:
 
 ## Setup
 
-**Requirements:** Python 3.10+, macOS or Linux (BLE bridge is macOS/Linux only).
+**Requirements:** Python 3.10+, macOS or Linux.
 
 ```bash
 # Clone and create virtual environment
@@ -71,11 +71,31 @@ ble-serial -d XX:XX:XX:XX:XX:XX
 # 3. In the dashboard sidebar, select "Virtual Adapter (ble-serial)" and click Connect
 ```
 
-**Running the dashboard:**
+---
+
+## Running
+
+There are two available frontends. **NiceGUI is the primary interface** and is actively maintained. The Streamlit version is kept as a legacy fallback.
+
+### ▶ NiceGUI (Primary)
+
+Native desktop app built with [NiceGUI](https://nicegui.io) and pywebview. Opens as a standalone window — no browser needed.
+
+```bash
+python app_desktop.py
+```
+
+The app also exposes a local server at `http://127.0.0.1:8000` if you prefer to use the browser instead of the native window.
+
+### ▶ Streamlit (Legacy)
+
+Web-based interface. Requires Streamlit to be installed (`pip install streamlit`).
 
 ```bash
 streamlit run app.py
 ```
+
+> **Note:** The Streamlit version uses the original `src/views/` module set and is no longer receiving updates. For the latest screens and features, use the NiceGUI version.
 
 ---
 
@@ -83,7 +103,8 @@ streamlit run app.py
 
 ```
 TCC/
-├── app.py                    # Entry point — Streamlit app and screen router
+├── app_desktop.py            # Entry point — NiceGUI native desktop app (primary)
+├── app.py                    # Entry point — Streamlit web app (legacy)
 ├── config.py                 # Centralized constants and thresholds
 ├── requirements.txt
 └── src/
@@ -97,7 +118,7 @@ TCC/
     │   ├── schema.py         # SQLite table definitions
     │   ├── writer.py         # Batch inserts
     │   └── reader.py         # Session queries
-    └── views/
+    └── views_ng/             # NiceGUI frontend (primary)
         ├── sidebar.py        # Navigation, connection controls, datalogger
         ├── cockpit.py        # Screen 1: Cockpit
         ├── race_dash.py      # Screen 2: Race Dash
@@ -105,6 +126,8 @@ TCC/
         ├── data_analytics.py # Screen 4: Data Analytics
         └── diagnostics.py   # Screen 5: Diagnostics
 ```
+
+> The original Streamlit views live in `src/views/` (not shown above) and are used exclusively by `app.py`.
 
 ---
 
