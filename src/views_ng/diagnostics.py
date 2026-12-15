@@ -1,7 +1,4 @@
-"""
-Diagnostics NiceGUI — scan DTC, clear MIL, tabela de códigos e export CSV.
-Substitui src/views/diagnostics.py (Streamlit).
-"""
+"""Diagnostics NiceGUI — scan DTC, clear MIL, fault codes table, and CSV export."""
 import time
 import pandas as pd
 from nicegui import ui
@@ -10,7 +7,7 @@ from src.core.datalogger import DataLogger
 
 
 class DiagnosticsView:
-    """Diagnostics — leitura e limpeza de DTCs via OBD-II Mode $04."""
+    """Diagnostics — read and clear DTCs via OBD-II Mode $04."""
 
     def __init__(self, logger: DataLogger):
         self._logger = logger
@@ -80,11 +77,11 @@ class DiagnosticsView:
                 ui.spinner(size="sm")
                 ui.label("Sending clear command to ECU...").style("font-size:.85rem;color:#9e9e9e;")
 
-        sucesso = self._logger.clear_dtc()
+        success = self._logger.clear_dtc()
 
         self._result_area.clear()
         with self._result_area:
-            if sucesso:
+            if success:
                 ui.html("""<div style="display:flex;align-items:center;gap:10px;
                             background:rgba(46,125,50,.12);border:1px solid rgba(46,125,50,.35);
                             border-radius:10px;padding:14px 16px;">

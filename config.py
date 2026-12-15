@@ -1,9 +1,13 @@
 import os
 
+# Wi-Fi adapter (Vgate iCar Pro hotspot — fixed by firmware)
+OBD_WIFI_HOST: str = "192.168.0.10"
+OBD_WIFI_PORT: int  = 35000
+
 OBD_PORT: str = "/tmp/ttyBLE"
 OBD_BAUDRATE: int = 38400
 OBD_TIMEOUT_CONNECT: float = 3.0
-OBD_TIMEOUT_QUERY: float = 0.5
+OBD_TIMEOUT_QUERY: float = 0.15
 
 POLLING_RATE_HZ: float = 10.0
 POLLING_INTERVAL_S: float = 1.0 / POLLING_RATE_HZ

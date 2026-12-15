@@ -68,7 +68,7 @@ def ler_obd_real(conn, obd_lock: threading.Lock, ciclo: int) -> Dict[str, Any]:
 
     rpm         = _get_val("RPM",          "rpm",         update_now=True)
     velocidade  = _get_val("SPEED",        "velocidade",  update_now=True)
-    maf         = _get_val("MAF",          "maf",         update_now=True)
+    maf         = 0.0  # EA888 Gen.3 não responde a MAF (Speed Density); evita timeout a 10 Hz
     throttle    = _get_val("THROTTLE_POS", "throttle",    update_now=True)
     engine_load = _get_val("ENGINE_LOAD",  "engine_load", update_now=True)
     lambda_calc = _query_lambda(update_now=True)
@@ -101,8 +101,8 @@ def ler_obd_real(conn, obd_lock: threading.Lock, ciclo: int) -> Dict[str, Any]:
     iat               = _get_val("INTAKE_TEMP",              "iat",              update_now=atualizar_lento)
     ambient_temp      = _get_val("AMBIANT_AIR_TEMP",         "ambient_temp",     update_now=atualizar_lento)
     catalyst_temp     = _get_val("CATALYST_TEMP_B1S1",       "catalyst_temp",    update_now=atualizar_lento)
-    engine_run_time   = _get_val("RUN_TIME",                 "engine_run_time",  update_now=atualizar_lento)
-    distance_traveled = _get_val("DISTANCE_SINCE_DTC_CLEAR", "distance_traveled", update_now=atualizar_lento)
+    engine_run_time   = 0.0  # Dispensada consulta repetitiva
+    distance_traveled = 0.0  # Dispensada consulta repetitiva
 
     if atualizar_lento:
         raw = _query("FUEL_STATUS")
@@ -110,7 +110,7 @@ def ler_obd_real(conn, obd_lock: threading.Lock, ciclo: int) -> Dict[str, Any]:
     else:
         fuel_system_status = str(ESTADO_ATUAL.get("fuel_system_status", "N/A"))
 
-    hp_estimado = round(maf / config.HP_MAF_DIVISOR, 1) if maf else 0.0
+    hp_estimado = 0.0
 
     return {
         "rpm": rpm, "velocidade": velocidade, "maf": maf,

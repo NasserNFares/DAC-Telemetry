@@ -1,8 +1,4 @@
-"""
-Cockpit NiceGUI — velocímetro SVG, RPM bar, cards secundários, throttle e timer 0-100.
-Substitui src/views/cockpit.py (Streamlit).
-O HTML/SVG é reutilizado 100% do original.
-"""
+"""Cockpit NiceGUI — SVG Speedometer, RPM Bar, metric cards, throttle bar, and 0-100 Launch Control."""
 import math
 from nicegui import ui
 
@@ -11,7 +7,7 @@ from src.core.datalogger import DataLogger
 
 
 def _rpm_bar_html(rpm: float) -> str:
-    """RPM Bar / Shift Light — idêntico ao original."""
+    """RPM Bar / Shift Light component."""
     rpm = max(0.0, min(float(rpm), 7000.0))
     pct = (rpm / 7000.0) * 100.0
     if rpm < 4500:
@@ -36,7 +32,7 @@ def _rpm_bar_html(rpm: float) -> str:
 
 
 def _speedometer_html(speed: float) -> str:
-    """SVG speedometer — idêntico ao original."""
+    """SVG speedometer component."""
     speed = max(0.0, min(float(speed), 260.0))
     cx, cy, r = 200, 200, 155
     needle_angle = 150 + (speed / 260.0) * 240.0
@@ -112,7 +108,7 @@ def _metric_card_html(label: str, value: str, unit: str) -> str:
 
 
 class CockpitView:
-    """Tela Cockpit — velocímetro, RPM bar, cards, throttle e timer 0-100."""
+    """Cockpit screen — speedometer, RPM bar, cards, throttle, and 0-100 Launch Control."""
 
     def __init__(self, logger: DataLogger):
         self._logger = logger
@@ -137,8 +133,38 @@ class CockpitView:
         with ui.row().classes("w-full gap-3 flex-wrap"):
             self._cards_el = ui.html(self._build_cards_html(estado), sanitize=False).classes("w-full")
 
-        # Timer 0-100
-        self._timer_el = ui.html(self._build_timer_html(estado), sanitize=False).classes("w-full")
+        # Launch Control & 0-100 Timer Card Interativo
+        with ui.card().classes("w-full").style(
+            "background:rgba(18,20,26,0.95);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:12px 18px;margin-top:4px;"
+        ):
+            with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
+                with ui.row().classes("items-center gap-3"):
+                    ui.label("🏁 0–100 km/h Launch Timer").style(
+                        "font-size:0.95rem;font-weight:800;color:#ffffff;"
+                    )
+                    self._timer_badge = ui.html(self._build_timer_badge_html(estado), sanitize=False)
+
+                with ui.row().classes("items-center gap-2"):
+                    ui.button(
+                        "⚡ Arm Timer",
+                        on_click=self._on_armar_0_100,
+                    ).props("no-caps dense outline").style(
+                        "color:#ff9100;border-color:#ff9100;font-size:0.8rem;padding:4px 12px;border-radius:8px;"
+                    ).tooltip("Arm timer to trigger automatically on vehicle launch")
+
+                    ui.button(
+                        "⏹ Reset",
+                        on_click=self._on_resetar_0_100,
+                    ).props("no-caps dense flat color=grey-6").style(
+                        "font-size:0.8rem;padding:4px 10px;"
+                    ).tooltip("Cancel or reset the active test")
+
+                    ui.button(
+                        "🧪 Simulate Pull",
+                        on_click=self._on_simular_0_100,
+                    ).props("no-caps dense outline").style(
+                        "color:#00e5ff;border-color:#00e5ff;font-size:0.8rem;padding:4px 12px;border-radius:8px;"
+                    ).tooltip("Simulate a 0-100 km/h acceleration run for testing")
 
         # Throttle
         with ui.column().classes("w-full").style("gap:4px; margin-top:8px;"):
@@ -146,7 +172,7 @@ class CockpitView:
             self._throttle_el = ui.html(self._throttle_html(thr_val), sanitize=False).classes("w-full")
 
         # Auto-refresh
-        self._timer = ui.timer(1.0, self._refresh)
+        self._timer = ui.timer(0.25, self._refresh)
 
     def _adapt_timer(self):
         """Ajusta intervalo do timer conforme refresh_hz do sidebar."""
@@ -174,15 +200,37 @@ class CockpitView:
         )
         return f'<div style="display:flex;gap:12px;width:100%;flex-wrap:wrap;">{cards}</div>'
 
-    def _build_timer_html(self, estado: dict) -> str:
+    def _on_armar_0_100(self):
+        if self._logger:
+            self._logger.armar_0_100()
+            ui.notify("⚡ 0-100 Timer ARMED! Accelerate to begin timing.", type="warning", position="top-right")
+
+    def _on_resetar_0_100(self):
+        if self._logger:
+            self._logger.resetar_0_100()
+            ui.notify("0-100 Timer reset.", type="info", position="top-right")
+
+    def _on_simular_0_100(self):
+        if self._logger:
+            import random
+            delta_sorteado = round(random.uniform(5.1, 5.8), 3)
+            self._logger.simular_0_100(delta=delta_sorteado)
+            ui.notify(f"🏆 Simulated 0-100 run: {delta_sorteado:.3f}s recorded to database!", type="positive", position="top-right")
+
+    def _build_timer_badge_html(self, estado: dict) -> str:
         estado_0_100 = estado.get("estado_0_100", "IDLE")
         ultimo_delta = estado.get("ultimo_delta_0_100")
-        if ultimo_delta:
-            return (f'<div style="background:rgba(33,150,243,.12);border:1px solid rgba(33,150,243,.3);'
-                    f'border-radius:10px;padding:10px 16px;font-size:.85rem;color:#90caf9;">'
-                    f'Last 0-100 km/h: <strong>{ultimo_delta:.3f}s</strong> &nbsp;|&nbsp; State: {estado_0_100}</div>')
-        return (f'<div style="font-size:.72rem;color:#555;margin-top:4px;">'
-                f'0-100 Timer: {estado_0_100}</div>')
+        
+        last_str = f"&nbsp;|&nbsp; Last: <strong style='color:#00e5ff;'>{ultimo_delta:.3f}s</strong>" if ultimo_delta else ""
+
+        if "ARMED" in estado_0_100 or "AGUARDANDO" in estado_0_100:
+            return f'<span style="background:rgba(255,145,0,0.18);border:1px solid rgba(255,145,0,0.5);color:#ff9100;padding:4px 12px;border-radius:6px;font-size:0.78rem;font-weight:700;animation:pisca_rec 0.6s infinite;">⚡ ARMED (Ready for Launch)</span>'
+        elif "TIMING" in estado_0_100 or "CRONOMETRANDO" in estado_0_100:
+            return f'<span style="background:rgba(0,230,118,0.18);border:1px solid rgba(0,230,118,0.5);color:#00e676;padding:4px 12px;border-radius:6px;font-size:0.78rem;font-weight:700;animation:pisca_rec 0.3s infinite;">🏁 TIMING IN PROGRESS (0 → 100 km/h)</span>'
+        elif "RECORDED" in estado_0_100 or "REGISTRADO" in estado_0_100:
+            return f'<span style="background:rgba(41,121,255,0.18);border:1px solid rgba(41,121,255,0.5);color:#90caf9;padding:4px 12px;border-radius:6px;font-size:0.78rem;font-weight:700;">✅ RECORDED {last_str}</span>'
+        else:
+            return f'<span style="background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#888;padding:4px 12px;border-radius:6px;font-size:0.78rem;font-weight:600;">⚪ IDLE (Ready) {last_str}</span>'
 
     def _throttle_html(self, val: float) -> str:
         pct = min(100.0, max(0.0, val))
@@ -214,5 +262,5 @@ class CockpitView:
             self._cards_el.content = self._build_cards_html(estado)
         if self._throttle_el:
             self._throttle_el.content = self._throttle_html(throttle)
-        if self._timer_el:
-            self._timer_el.content = self._build_timer_html(estado)
+        if hasattr(self, "_timer_badge") and self._timer_badge:
+            self._timer_badge.content = self._build_timer_badge_html(estado)

@@ -1,7 +1,6 @@
 """
-Sidebar NiceGUI — Drawer lateral com navegação, conexão OBD e datalogger.
-Substitui src/views/sidebar.py (Streamlit).
-Backend inalterado: DataLogger, ESTADO_ATUAL, LOCK.
+Sidebar NiceGUI — Side drawer with navigation, OBD-II connection, and datalogger controls.
+Backend: DataLogger, ESTADO_ATUAL, LOCK.
 """
 import time
 import os
@@ -45,9 +44,9 @@ SCREENS = ["Cockpit", "Race Dash", "Health Monitor", "Data Analytics", "Diagnost
 
 
 def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> None:
-    """Constrói o drawer lateral com navegação, conexão OBD e controles de datalogger."""
+    """Builds the sidebar drawer with navigation, OBD connection, and datalogger controls."""
 
-    # Estado interno do sidebar (refs para update dinâmico)
+    # Internal sidebar state
     _state = {
         "active_screen": "Cockpit",
         "portas": [],
@@ -63,7 +62,7 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
         "start_btn": None,
         "port_select": None,
         "rec_inicio": None,
-        "refresh_hz": 1.0,
+        "refresh_hz": 4.0,
     }
 
     def _carregar_portas():
@@ -78,7 +77,7 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
         return portas
 
     def _nav_click(screen: str):
-        # Desativa botão anterior, ativa novo
+        # Deselect previous button, select new one
         for name, btn in _state["nav_buttons"].items():
             if name == screen:
                 btn.style("background: rgba(255,145,0,0.18); color:#ff9100; font-weight:700;")
@@ -94,8 +93,7 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
 
     def _rescan():
         portas = _carregar_portas()
-        nomes = {p["caminho"]: p["nome"] for p in portas}
-        opcoes = [p["caminho"] for p in portas]
+        opcoes = {p["caminho"]: p["nome"] for p in portas}
         if _state["port_select"]:
             _state["port_select"].options = opcoes
             _state["port_select"].update()
@@ -105,6 +103,7 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
         with LOCK:
             ESTADO_ATUAL["datalogger_ativo"] = True
             ESTADO_ATUAL["inicio_gravacao"] = time.time()
+            ESTADO_ATUAL["sessao_pontos"] = 0
             ESTADO_ATUAL["sessao_id"] = f"Session {dt.datetime.now().strftime('%d/%m %H:%M:%S')}"
         _state["rec_inicio"] = time.time()
 
@@ -114,7 +113,7 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
             ESTADO_ATUAL["inicio_gravacao"] = None
 
     def _update_sidebar():
-        """Atualiza status, protocolo, ciclo e controles de datalogger a cada segundo."""
+        """Updates status, protocol, cycle count, and datalogger controls every cycle."""
         with LOCK:
             status_cx       = ESTADO_ATUAL.get("status_conexao", "—")
             protocolo       = ESTADO_ATUAL.get("protocolo_obd", "—")
@@ -122,8 +121,9 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
             erro_cx         = ESTADO_ATUAL.get("erro_conexao", "")
             datalogger_ativo= ESTADO_ATUAL.get("datalogger_ativo", False)
             inicio_gravacao = ESTADO_ATUAL.get("inicio_gravacao")
+            sessao_pontos   = ESTADO_ATUAL.get("sessao_pontos", 0)
 
-        cor = "#69ff47" if "Conectado" in status_cx else ("#ffea00" if "Conectando" in status_cx else "#ff4444")
+        cor = "#69ff47" if ("Connected" in status_cx or "Conectado" in status_cx) else ("#ffea00" if ("Connecting" in status_cx or "Conectando" in status_cx) else "#ff4444")
 
         if _state["status_label"]:
             _state["status_label"].text = status_cx
@@ -145,7 +145,7 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
                 dec = time.time() - inicio_gravacao
                 mins, secs = int(dec // 60), int(dec % 60)
                 if _state["rec_timer_label"]:
-                    _state["rec_timer_label"].text = f"REC {mins:02d}:{secs:02d}"
+                    _state["rec_timer_label"].text = f"REC {mins:02d}:{secs:02d} ({sessao_pontos:,} pts)"
 
     # -----------------------------------------------------------------------
     # Build drawer
@@ -218,12 +218,12 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
             )
 
             portas = _carregar_portas()
-            mapa_nomes = {p["caminho"]: p["nome"] for p in portas}
-            opcoes = [p["caminho"] for p in portas] or ["Automatic"]
+            opcoes = {p["caminho"]: p["nome"] for p in portas}
+            primeiro = next(iter(opcoes), "Automatic")
 
             port_sel = ui.select(
                 options=opcoes,
-                value=opcoes[0] if opcoes else "Automatic",
+                value=primeiro,
                 on_change=lambda e: _state.update({"porta_sel": e.value}),
             ).classes("w-full").style(
                 "background:rgba(255,255,255,0.04); border-radius:8px; font-size:.85rem;"
@@ -285,7 +285,7 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
             ui.label("REFRESH RATE").style(
                 "font-size:.65rem; color:#9e9e9e; letter-spacing:.1em; margin-bottom:4px;"
             )
-            hz_label = ui.label("1.0 Hz").style("font-size:.72rem;color:#ff9100;")
+            hz_label = ui.label("4.0 Hz").style("font-size:.72rem;color:#ff9100;")
             def _on_hz_change(e):
                 val = float(e.value)
                 _state["refresh_hz"] = val
@@ -293,8 +293,8 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
                     ESTADO_ATUAL["refresh_hz"] = val
                 hz_label.text = f"{val:.1f} Hz"
             ui.slider(
-                min=0.5, max=5.0, step=0.5,
-                value=1.0,
+                min=0.5, max=10.0, step=0.5,
+                value=4.0,
                 on_change=_on_hz_change,
             ).classes("w-full").props("label color='orange'")
 
@@ -305,5 +305,5 @@ def build_sidebar(logger: DataLogger, on_navigate: Callable[[str], None]) -> Non
                 "font-size:.62rem; color:#555;"
             )
 
-    # Timer de atualização do sidebar (1 Hz)
+    # Sidebar update timer (1 Hz)
     ui.timer(1.0, _update_sidebar)

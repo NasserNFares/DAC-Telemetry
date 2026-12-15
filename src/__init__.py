@@ -1,10 +1,10 @@
 """
-src/ — Pacote raiz do sistema DAQ Telemetria
+src/ — DAQ Telemetry root package
 
-Subpacotes:
-  src/core/        — DAQ thread, OBD manager, estado compartilhado
-  src/persistence/ — banco de dados SQLite (schema, reader, writer)
-  src/views_ng/    — componentes UI NiceGUI (desktop)
+Subpackages:
+  src/core/        — DAQ thread, OBD manager, shared state
+  src/persistence/ — SQLite database layer (schema, reader, writer)
+  src/views_ng/    — NiceGUI desktop UI components
 """
 from src.core.state import ESTADO_ATUAL, LOCK
 from src.core.datalogger import DataLogger

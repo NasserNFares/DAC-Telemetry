@@ -57,22 +57,22 @@ def main_page():
                           to   { opacity: 1; transform: translateY(0); } }
       .screen-content { animation: fadeIn .18s ease; }
 
-      /* ---- FIX: Quasar icons aparecem como texto quando font não carrega ---- */
-      /* Esconde o texto raw do q-icon e usa unicode no lugar */
+      /* ---- FIX: Quasar icons appear as raw text when webfont fails to load ---- */
+      /* Hide raw text from q-icon and render clean Unicode symbols */
       .q-icon { font-size: 0 !important; line-height: 0; }
       .q-icon::after { font-size: 16px; font-family: sans-serif; line-height: 1; }
 
-      /* Dropdown arrow nos selects */
+      /* Dropdown arrow on selects */
       .q-select__dropdown-icon::after { content: ' ▾'; }
 
-      /* Ícone de expansão (accordion) */
+      /* Expansion accordion arrow */
       .q-expansion-item__toggle-icon::after { content: '▾'; }
       .q-expansion-item--expanded .q-expansion-item__toggle-icon::after { content: '▴'; }
 
-      /* Ícone de refresh no sidebar */
+      /* Refresh icon in sidebar */
       .q-btn .q-icon[data-icon]::after { content: '↺'; }
 
-      /* Stop button no datalogger */
+      /* Stop button in datalogger */
       .q-btn--flat .q-icon::after { content: '■'; }
     </style>
     """)

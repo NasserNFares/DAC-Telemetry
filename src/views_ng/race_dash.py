@@ -16,7 +16,7 @@ def _card_html(label: str, value: str, unit: str, color: str) -> str:
 
 
 class RaceDashView:
-    """Race Dash — parâmetros avançados em tempo real."""
+    """Race Dash — advanced real-time parameters."""
 
     def __init__(self, logger: DataLogger):
         self._logger = logger

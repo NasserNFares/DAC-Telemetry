@@ -63,8 +63,27 @@ class OBDManager:
             pass
 
     @staticmethod
+    def _check_wifi_adapter() -> bool:
+        """Quick TCP probe to see if the Wi-Fi adapter hotspot is reachable."""
+        import socket
+        try:
+            with socket.create_connection((config.OBD_WIFI_HOST, config.OBD_WIFI_PORT), timeout=1.0):
+                return True
+        except Exception:
+            return False
+
+    @staticmethod
     def get_portas_disponiveis() -> List[Dict[str, str]]:
         portas = [{"caminho": "Automatic", "nome": "Automatic Search"}]
+
+        # Wi-Fi adapter (always listed; status reflects current reachability)
+        wifi_ok   = OBDManager._check_wifi_adapter()
+        wifi_nome = (
+            f"Wi-Fi Adapter ({config.OBD_WIFI_HOST}) ✓"
+            if wifi_ok else
+            f"Wi-Fi Adapter ({config.OBD_WIFI_HOST}) — not found"
+        )
+        portas.append({"caminho": "WIFI", "nome": wifi_nome})
 
         try:
             import serial.tools.list_ports
@@ -107,7 +126,7 @@ class OBDManager:
         self._porta_desejada = porta
         self._reconectar_flag = True
         with LOCK:
-            ESTADO_ATUAL["status_conexao"] = "Conectando..."
+            ESTADO_ATUAL["status_conexao"] = "Connecting..."
             ESTADO_ATUAL["erro_conexao"] = ""
 
     def processar_reconexao_pendente(self) -> None:
@@ -122,19 +141,38 @@ class OBDManager:
             import obd
             porta = self._porta_desejada or (config.OBD_PORT if config.OBD_PORT else None)
 
-            with LOCK:
-                ESTADO_ATUAL["status_conexao"] = f"Conectando {porta or 'Auto'}..."
+            is_wifi = (porta == "WIFI")
 
-            if porta and porta not in ("Automatic", "Automático") and not os.path.exists(porta):
-                if "ttyBLE" in porta or "tmp" in porta:
-                    raise FileNotFoundError(
-                        f"Port {porta} does not exist. "
-                        "Execute 'ble-serial' in terminal before connecting."
+            if is_wifi:
+                display_name = f"Wi-Fi ({config.OBD_WIFI_HOST})"
+                with LOCK:
+                    ESTADO_ATUAL["status_conexao"] = f"Connecting {display_name}..."
+
+                # Pre-flight: check if adapter is reachable on its hotspot
+                if not OBDManager._check_wifi_adapter():
+                    raise ConnectionError(
+                        f"Wi-Fi adapter not reachable at {config.OBD_WIFI_HOST}:{config.OBD_WIFI_PORT}. "
+                        f"Connect your Mac to the adapter's Wi-Fi network first."
                     )
-                raise FileNotFoundError(f"Port {porta} not found on the system.")
+
+                porta_serial = f"socket://{config.OBD_WIFI_HOST}:{config.OBD_WIFI_PORT}"
+
+            else:
+                porta_serial = porta
+                display_name = porta or "Auto"
+                with LOCK:
+                    ESTADO_ATUAL["status_conexao"] = f"Connecting {display_name}..."
+
+                if porta and porta not in ("Automatic", "Automático") and not os.path.exists(porta):
+                    if "ttyBLE" in porta or "tmp" in porta:
+                        raise FileNotFoundError(
+                            f"Port {porta} does not exist. "
+                            "Execute 'ble-serial' in terminal before connecting."
+                        )
+                    raise FileNotFoundError(f"Port {porta} not found on the system.")
 
             self._connection = obd.OBD(
-                portstr=porta,
+                portstr=porta_serial,
                 baudrate=None,
                 timeout=config.OBD_TIMEOUT_CONNECT,
                 fast=False,
@@ -146,16 +184,18 @@ class OBDManager:
                 if porta:
                     self._salvar_ultima_porta(porta)
                 with LOCK:
-                    ESTADO_ATUAL["status_conexao"] = "Conectado"
+                    ESTADO_ATUAL["status_conexao"] = "Connected"
                     ESTADO_ATUAL["protocolo_obd"] = protocolo
                     ESTADO_ATUAL["erro_conexao"]  = ""
-                _log.info("Connected | Port: %s | Protocol: %s", porta or "auto", protocolo)
+                _log.info("Connected | Port: %s | Protocol: %s", display_name, protocolo)
             else:
                 status_str = str(self._connection.status())
+                if is_wifi:
+                    hint = "Verify: (1) adapter is on, (2) ignition is ON, (3) Mac is connected to adapter Wi-Fi."
+                else:
+                    hint = "Verify: (1) adapter is on, (2) ignition is ON, (3) ble-serial active if using Bluetooth."
                 raise ConnectionError(
-                    f"ELM327 did not respond. OBD Status: {status_str}. "
-                    "Verify: (1) adapter is on, (2) ignition is ON, "
-                    "(3) ble-serial active if using Bluetooth."
+                    f"ELM327 did not respond. OBD Status: {status_str}. {hint}"
                 )
 
         except FileNotFoundError as e:

@@ -1,4 +1,4 @@
-"""src/core — Lógica de negócio do sistema DAQ (sem UI)."""
+"""src/core — Business logic of DAQ system (UI-independent)."""
 from .state import ESTADO_ATUAL, LOCK
 from .datalogger import DataLogger
 

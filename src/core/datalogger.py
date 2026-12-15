@@ -28,7 +28,7 @@ class DataLogger:
 
     def start(self) -> None:
         if self._running:
-            _log.warning("DataLogger já está em execução.")
+            _log.warning("DataLogger is already running.")
             return
         from src.persistence.schema import init_db
         init_db()
@@ -39,7 +39,7 @@ class DataLogger:
             daemon=True,
         )
         self._thread.start()
-        _log.info("DataLogger iniciado | %.1f Hz | Batch: %d ciclos",
+        _log.info("DataLogger started | %.1f Hz | Batch: %d cycles",
                   config.POLLING_RATE_HZ, config.BATCH_SIZE)
 
     def stop(self) -> None:
@@ -47,7 +47,7 @@ class DataLogger:
         if self._thread:
             self._thread.join(timeout=3.0)
         self._obd_manager.close()
-        _log.info("DataLogger encerrado.")
+        _log.info("DataLogger stopped.")
 
     def reconectar(self, porta: str) -> None:
         porta_real = None if porta in ("Automatic", "Automático") else porta
@@ -67,6 +67,40 @@ class DataLogger:
 
     def clear_dtc(self) -> bool:
         return self._obd_manager.clear_dtc()
+
+    def armar_0_100(self) -> None:
+        """Manually arms the 0-100 acceleration timer."""
+        self._cronometro.armar_manual()
+        with LOCK:
+            ESTADO_ATUAL["estado_0_100"] = self._cronometro.get_estado_str()
+        _log.info("0-100 armed by user.")
+
+    def resetar_0_100(self) -> None:
+        """Cancels or resets the 0-100 timer."""
+        self._cronometro.resetar()
+        with LOCK:
+            ESTADO_ATUAL["estado_0_100"] = "IDLE"
+        _log.info("0-100 reset by user.")
+
+    def simular_0_100(self, delta: float = 5.24) -> None:
+        """Simulates a completed 0-100 test and records it into the SQLite database."""
+        from src.persistence.writer import inserir_zero_cem
+        from datetime import timedelta
+        now = datetime.now()
+        t_inicio = (now - timedelta(seconds=delta)).isoformat()
+        t_fim = now.isoformat()
+        inserir_zero_cem(
+            timestamp_inicio=t_inicio,
+            timestamp_fim=t_fim,
+            delta_segundos=delta,
+            rpm_medio=5600.0,
+            velocidade_max=102.8,
+            throttle_medio=98.5,
+        )
+        with LOCK:
+            ESTADO_ATUAL["ultimo_delta_0_100"] = delta
+            ESTADO_ATUAL["estado_0_100"] = "RECORDED ✅"
+        _log.info("0-100 simulation completed: %.3fs recorded to database.", delta)
 
     def _loop_captura(self) -> None:
         from src.persistence.writer import inserir_lote, inserir_zero_cem
@@ -93,7 +127,7 @@ class DataLogger:
                     ESTADO_ATUAL.update(dados)
                     ESTADO_ATUAL["timestamp"]      = ts_atual
                     ESTADO_ATUAL["ciclo"]          = self._ciclos
-                    ESTADO_ATUAL["status_conexao"] = "Conectado"
+                    ESTADO_ATUAL["status_conexao"] = "Connected"
 
                 resultado_0_100 = self._cronometro.atualizar(
                     velocidade=dados["velocidade"],
@@ -121,10 +155,12 @@ class DataLogger:
 
                 with LOCK:
                     datalogger_ativo = ESTADO_ATUAL.get("datalogger_ativo", False)
-                    sessao_id = ESTADO_ATUAL.get("sessao_id", "Sem Sessão")
+                    sessao_id = ESTADO_ATUAL.get("sessao_id", "No Session")
 
                 if datalogger_ativo:
                     self._batch_buffer.append({**dados, "timestamp": ts_atual, "sessao_id": sessao_id})
+                    with LOCK:
+                        ESTADO_ATUAL["sessao_pontos"] = ESTADO_ATUAL.get("sessao_pontos", 0) + 1
 
                     if len(self._batch_buffer) >= config.BATCH_SIZE:
                         inserir_lote(self._batch_buffer)
@@ -135,7 +171,7 @@ class DataLogger:
                         self._batch_buffer.clear()
 
             except Exception as e:
-                _log.error("Erro no ciclo #%d: %s", self._ciclos, e, exc_info=True)
+                _log.error("Error in cycle #%d: %s", self._ciclos, e, exc_info=True)
 
             elapsed = time.perf_counter() - t_ciclo_inicio
             time.sleep(max(0.0, config.POLLING_INTERVAL_S - elapsed))
@@ -144,6 +180,6 @@ class DataLogger:
             try:
                 from src.persistence.writer import inserir_lote
                 inserir_lote(self._batch_buffer)
-                _log.info("Flush final: %d registros.", len(self._batch_buffer))
+                _log.info("Final flush: %d records.", len(self._batch_buffer))
             except Exception as e:
-                _log.error("Falha no flush final: %s", e)
+                _log.error("Failed final flush: %s", e)

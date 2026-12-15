@@ -1,7 +1,4 @@
-"""
-Health Monitor NiceGUI — barras de temperatura, fuel trims e checklist pré-pista.
-Usa HTML puro para barras (sem o bug do "0" do ui.linear_progress).
-"""
+"""Health Monitor NiceGUI — temperature bars, fuel trims, and pre-track checklist."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import config
@@ -40,7 +37,7 @@ def _bar_html(label: str, val: float, unit: str, t_min: float, t_max: float) -> 
 
 
 class HealthMonitorView:
-    """Health Monitor — thermal bars, fuel trims, checklist pré-pista."""
+    """Health Monitor — thermal bars, fuel trims, and pre-track checklist."""
 
     def __init__(self, logger: DataLogger):
         self._logger = logger

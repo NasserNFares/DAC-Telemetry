@@ -38,11 +38,11 @@ ESTADO_ATUAL: Dict[str, Any] = {
     "engine_run_time":      0.0,
     "distance_traveled":    0.0,
 
-    "status_conexao":       "Desconectado",
+    "status_conexao":       "Disconnected",
     "protocolo_obd":        "—",
     "erro_conexao":         "",
 
-    "modo":                 "OBD Real",
+    "modo":                 "Real OBD",
 
     "estado_0_100":         "IDLE",
     "ultimo_delta_0_100":   None,
@@ -50,4 +50,5 @@ ESTADO_ATUAL: Dict[str, Any] = {
     "datalogger_ativo":     False,
     "sessao_id":            None,
     "inicio_gravacao":      None,
+    "sessao_pontos":        0,
 }

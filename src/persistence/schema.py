@@ -13,7 +13,7 @@ logger = logging.getLogger("persistence.schema")
 
 
 def init_db() -> None:
-    """Cria as tabelas necessárias (idempotente — usa IF NOT EXISTS)."""
+    """Initializes required SQLite tables (idempotent — uses IF NOT EXISTS)."""
     with contextlib.closing(get_conn()) as conn:
         conn.execute("""
             CREATE TABLE IF NOT EXISTS telemetria_logs (
@@ -45,8 +45,9 @@ def init_db() -> None:
             )
         """)
         try:
-            conn.execute("ALTER TABLE telemetria_logs ADD COLUMN sessao_id TEXT DEFAULT 'Sessao Antiga'")
+            conn.execute("ALTER TABLE telemetria_logs ADD COLUMN sessao_id TEXT DEFAULT 'Legacy Session'")
         except sqlite3.OperationalError:
             pass
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_telemetria_sessao_id ON telemetria_logs (sessao_id, id)")
         conn.commit()
-    logger.info("Banco inicializado: %s", config.DATABASE_PATH)
+    logger.info("Database initialized: %s", config.DATABASE_PATH)
