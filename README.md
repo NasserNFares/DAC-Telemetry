@@ -1,57 +1,47 @@
-# DAQ Telemetry — Automotive Telemetry System
+# DAQ Telemetry — Automotive Telemetry & Diagnostics System
 
-Real-time automotive telemetry dashboard built for a 2024 Volkswagen Jetta GLI (EA888 Gen.3 2.0 TSI). Reads live data from the ECU via OBD-II, persists it locally in SQLite, and displays it on an interactive dashboard.
+Desktop automotive data acquisition (DAQ), real-time telemetry, and diagnostics application developed as a Capstone Project (TCC — Information Systems). Built in Python with NiceGUI, it connects to any OBD-II compliant vehicle via an ELM327 adapter (Wi-Fi, Bluetooth Classic, or BLE), persists telemetry sessions locally in SQLite, and provides real-time dashboards and post-drive analytics.
 
 ---
 
 ## Overview
 
-The system is structured in three layers:
+The system is structured into three decoupled layers running in a single-process, multithreaded desktop architecture:
 
-- **DAQ (Data Acquisition)** — A background thread polls the OBD-II adapter at 10 Hz using the `python-obd` library. PIDs are read with a tiered priority strategy: critical sensors (RPM, speed, MAF, throttle) every cycle; secondary sensors (fuel trims, timing, voltage) every 5 cycles; thermal sensors (temperatures, run time) every 20 cycles.
+- **Core / DAQ (`src/core/`)** — A dedicated background thread (`DataLogger`) polls the vehicle's ECU at **10 Hz** through `OBDManager` (`python-obd`). PIDs follow a tiered priority polling strategy:
+  - **Fast (10 Hz):** RPM, speed, throttle position, engine load, intake pressure (boost), wideband Lambda ($\lambda$).
+  - **Medium (2 Hz):** Timing advance, fuel trims (STFT/LTFT), battery voltage, O2 voltage, fuel rail pressure.
+  - **Slow (0.5 Hz):** Coolant, oil, intake air (IAT), ambient, and catalyst temperatures, plus fuel system status.
+  - Thread-safe memory sharing is enforced via `threading.Lock`, and hardware access is serialized with a dedicated query mutex to prevent collisions between live polling and on-demand diagnostics.
 
-- **Persistence** — Telemetry data is accumulated in a batch buffer and flushed to a local SQLite database every ~5 seconds. The 0–100 km/h timer results are written immediately on completion.
+- **Persistence (`src/persistence/`)** — Uses embedded **SQLite** configured in **WAL (Write-Ahead Logging)** mode for concurrent reads and writes. On-demand telemetry sessions are buffered in memory and flushed in batches (50 samples / ~5 s) to minimize disk I/O. Long sessions use uniform downsampling when queried for charting, and database maintenance routines support per-session deletion and full `VACUUM` compaction.
 
-- **Dashboard** — 5 screens available in both frontends:
-  - **Cockpit** — Speed gauge (SVG), RPM shift light bar, throttle position, and secondary metrics.
-  - **Race Dash** — Raw live values for track use.
-  - **Health Monitor** — Thermal bars (oil, coolant, IAT, catalyst), fuel trim indicators (STFT/LTFT), and a pre-track readiness checklist.
-  - **Data Analytics** — Session selector, interactive Plotly charts with multi-variable overlay, raw data table, and CSV export.
-  - **Diagnostics** — DTC scan (OBD-II Mode $04), fault code table with descriptions, MIL reset, and CSV export.
-
----
-
-## Features
-
-- Live OBD-II data at 10 Hz via ELM327 adapter (Bluetooth Classic or BLE via `ble-serial`)
-- Automatic 0–100 km/h timer using a finite state machine — arms on throttle input, starts on launch, records on target speed
-- Virtual HP estimate derived from MAF (g/s) using an empirical ratio for turbocharged DI engines
-- Boost pressure calculated from MAP sensor reading minus atmospheric reference
-- Lambda approximation from the wideband O2 sensor (Bosch LSU 4.9)
-- Batch SQLite persistence with WAL mode for write performance
-- Last used port persisted across sessions
-- Connection diagnostics panel with BLE bridge detection
+- **Desktop Interface (`src/views_ng/`)** — Native desktop window powered by **NiceGUI** and **pywebview** (no external browser required), organized into 5 screens:
+  - **Cockpit** — SVG speedometer, progressive RPM shift light bar, core metric cards (RPM, engine temp, boost, voltage), throttle bar, and interactive 0–100 km/h Launch Timer controls (Arm, Reset, Simulate).
+  - **Race Dash** — High-contrast live grid with advanced parameters (timing advance, wideband Lambda, engine load, voltage, direct fuel rail pressure, boost, and fuel system status).
+  - **Health Monitor** — Thermal progress bars (oil, coolant, IAT, catalyst), fuel trim indicators (STFT/LTFT), reference thresholds table, and an automated pre-track readiness checklist.
+  - **Data Analytics (Telemetry Studio)** — Post-drive analysis featuring session KPI summary cards, thematic sensor presets, MoTeC-style 2-panel synchronized charts or overlaid mode, **Ghost Session** comparison, 2D physical correlation maps (Turbo Spool & Fueling), raw data table, 0–100 km/h history, CSV export, and storage management.
+  - **Diagnostics** — On-demand OBD-II fault code scan (Mode `$03`), MIL / DTC clearing (Mode `$04`), and CSV diagnostic report export.
 
 ---
 
-## Hardware
+## Key Features
 
-| Component | Spec |
-|-----------|------|
-| Vehicle | VW Jetta GLI 2024 |
-| Engine | EA888 Gen.3 — 2.0 TSI 230 hp |
-| OBD Adapter | Vgate iCar Pro (Bluetooth LE) |
-| BLE Bridge | `ble-serial` (macOS virtual serial port) |
-| Protocol | ISO 15765-4 CAN (detected automatically) |
+- **Universal OBD-II Support:** Works with OBD-II compliant vehicles via standard ELM327 adapters over **Wi-Fi** (TCP socket), **Bluetooth Classic**, or **Bluetooth LE** (via `ble-serial` virtual serial port).
+- **10 Hz Tiered Acquisition:** Prioritizes high-frequency engine dynamics while conserving bus bandwidth on slow-changing thermal sensors.
+- **0–100 km/h Acceleration Timer:** Finite State Machine (FSM) supporting automatic and manual arming, launch detection, validation metrics (average RPM, average throttle, peak speed), and immediate persistence.
+- **Computed Metrics:** Relative boost pressure derived from MAP minus atmospheric reference, and wideband Lambda ($\lambda$) decoded from `O2_S1_WR_CURRENT`.
+- **Configurable UI Refresh Rate:** Independent visual refresh rate slider (0.5–10 Hz) decoupled from the 10 Hz acquisition loop.
+- **Last-Port Memory & Diagnostics:** Persists the last successfully used adapter port and monitors virtual BLE bridge availability.
 
 ---
 
-## Setup
+## Requirements & Setup
 
-**Requirements:** Python 3.10+, macOS or Linux.
+**Requirements:** Python 3.10+, macOS or Linux, and an ELM327-compatible OBD-II adapter.
 
 ```bash
-# Clone and create virtual environment
+# Clone the repository and create a virtual environment
 git clone https://github.com/NasserNFares/TCC.git
 cd TCC
 python3 -m venv venv
@@ -61,41 +51,25 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**Connecting via BLE (Vgate iCar Pro):**
+### Connecting an ELM327 Adapter
 
-```bash
-# 1. Pair the adapter in System Settings → Bluetooth
-# 2. Run ble-serial (replace with your adapter MAC address)
-ble-serial -d XX:XX:XX:XX:XX:XX
-
-# 3. In the dashboard sidebar, select "Virtual Adapter (ble-serial)" and click Connect
-```
+- **Wi-Fi Adapter:** Connect your computer to the adapter's Wi-Fi hotspot (default `192.168.0.10:35000`, configurable in `config.py`), select **Wi-Fi Adapter** in the sidebar, and click **Connect**.
+- **Bluetooth Classic / USB Serial:** Pair or plug in the adapter, select its serial port (or **Automatic Search**) in the sidebar, and click **Connect**.
+- **Bluetooth LE (BLE):** Create a virtual serial bridge using `ble-serial` before connecting:
+  ```bash
+  ble-serial -d XX:XX:XX:XX:XX:XX
+  ```
+  Then select **Virtual Adapter (ble-serial)** in the sidebar and click **Connect**.
 
 ---
 
 ## Running
 
-There are two available frontends. **NiceGUI is the primary interface** and is actively maintained. The Streamlit version is kept as a legacy fallback.
-
-### ▶ NiceGUI (Primary)
-
-Native desktop app built with [NiceGUI](https://nicegui.io) and pywebview. Opens as a standalone window — no browser needed.
-
 ```bash
 python app_desktop.py
 ```
 
-The app also exposes a local server at `http://127.0.0.1:8000` if you prefer to use the browser instead of the native window.
-
-### ▶ Streamlit (Legacy)
-
-Web-based interface. Requires Streamlit to be installed (`pip install streamlit`).
-
-```bash
-streamlit run app.py
-```
-
-> **Note:** The Streamlit version uses the original `src/views/` module set and is no longer receiving updates. For the latest screens and features, use the NiceGUI version.
+The application launches in a native desktop window (`1280×800`) via NiceGUI + `pywebview`.
 
 ---
 
@@ -103,34 +77,33 @@ streamlit run app.py
 
 ```
 TCC/
-├── app_desktop.py            # Entry point — NiceGUI native desktop app (primary)
-├── app.py                    # Entry point — Streamlit web app (legacy)
-├── config.py                 # Centralized constants and thresholds
-├── requirements.txt
+├── app_desktop.py              # Entry point — NiceGUI native desktop application
+├── config.py                   # Centralized constants, network/serial defaults, and thresholds
+├── requirements.txt            # Python dependencies
+├── DAQTelemetry.spec           # PyInstaller build specification
 └── src/
     ├── core/
-    │   ├── state.py          # Shared memory buffer (thread-safe)
-    │   ├── datalogger.py     # Background DAQ thread
-    │   ├── obd_manager.py    # Connection lifecycle and port discovery
-    │   ├── obd_reader.py     # PID polling with priority tiers
-    │   └── cronometro.py     # 0–100 km/h FSM timer
+    │   ├── state.py            # Thread-safe shared memory state (ESTADO_ATUAL + LOCK)
+    │   ├── datalogger.py       # Background 10 Hz acquisition & batch persistence orchestrator
+    │   ├── obd_manager.py      # ELM327 connection lifecycle (Wi-Fi / Serial / BLE) & DTCs
+    │   ├── obd_reader.py       # Tiered priority OBD-II PID polling
+    │   └── cronometro.py       # 0–100 km/h acceleration timer (FSM)
     ├── persistence/
-    │   ├── schema.py         # SQLite table definitions
-    │   ├── writer.py         # Batch inserts
-    │   └── reader.py         # Session queries
-    └── views_ng/             # NiceGUI frontend (primary)
-        ├── sidebar.py        # Navigation, connection controls, datalogger
-        ├── cockpit.py        # Screen 1: Cockpit
-        ├── race_dash.py      # Screen 2: Race Dash
-        ├── health_monitor.py # Screen 3: Health Monitor
-        ├── data_analytics.py # Screen 4: Data Analytics
-        └── diagnostics.py   # Screen 5: Diagnostics
+    │   ├── _db.py              # SQLite connection factory (WAL mode)
+    │   ├── schema.py           # Table definitions and composite indexes
+    │   ├── writer.py           # Batch inserts, 0–100 records, session deletion & VACUUM
+    │   └── reader.py           # Session queries, downsampling, and DB statistics
+    └── views_ng/
+        ├── sidebar.py          # Navigation, OBD connection, datalogger & refresh rate controls
+        ├── cockpit.py          # Screen 1: Cockpit & 0–100 Launch Timer
+        ├── race_dash.py        # Screen 2: Race Dash
+        ├── health_monitor.py   # Screen 3: Health Monitor
+        ├── data_analytics.py   # Screen 4: Data Analytics (Telemetry Studio)
+        └── diagnostics.py      # Screen 5: OBD-II Diagnostics (DTCs)
 ```
-
-> The original Streamlit views live in `src/views/` (not shown above) and are used exclusively by `app.py`.
 
 ---
 
 ## Author
 
-Nasser N. Fares — 2024/2025
+Nasser N. Fares — Capstone Project (TCC), Information Systems
